@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pobieranie plików</title>
+  <meta name="theme-color" content="#111827">
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121a34;
+      --accent: #7c3aed;
+      --accent-2: #22d3ee;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --ring: rgba(124, 58, 237, 0.45);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(1200px 600px at 10% -10%, rgba(124,58,237,.15), transparent),
+                  radial-gradient(1000px 800px at 90% 10%, rgba(34,211,238,.12), transparent),
+                  var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Cantarell, Noto Sans, Ubuntu, Helvetica Neue, Arial, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol;
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      backdrop-filter: saturate(160%) blur(8px);
+      background: linear-gradient(180deg, rgba(11,16,32,0.85), rgba(11,16,32,0.65) 60%, transparent);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      z-index: 10;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px 20px; }
+    .title-row {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      animation: drop-in 600ms cubic-bezier(.22,1,.36,1) forwards; opacity: 0; transform: translateY(-10px);
+    }
+    @keyframes drop-in { to { opacity: 1; transform: translateY(0); } }
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: conic-gradient(from 180deg at 50% 50%, var(--accent), var(--accent-2), var(--accent));
+      box-shadow: 0 0 0 2px rgba(255,255,255,.08), 0 10px 30px -10px var(--ring);
+    }
+    h1 { font-size: 22px; margin: 0; letter-spacing: .3px; }
+    .hint { color: var(--muted); font-size: 13px; }
+    .toolbar {
+      display: grid; grid-template-columns: 1fr auto; gap: 12px; margin-top: 12px;
+    }
+    .search {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
+      border-radius: 14px; padding: 12px 14px;
+      transition: box-shadow .2s, transform .2s;
+    }
+    .search:focus-within { box-shadow: 0 0 0 4px var(--ring); transform: translateY(-1px); }
+    .search input {
+      flex: 1; background: transparent; border: none; outline: none; color: var(--text);
+      font-size: 15px;
+    }
+    .btn {
+      appearance: none; border: 1px solid rgba(255,255,255,.12); background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      color: var(--text); padding: 10px 14px; border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 14px;
+      transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,.25); box-shadow: 0 10px 25px -12px var(--ring); }
+    .btn:active { transform: translateY(0); }
+    main.wrap { padding-top: 22px; }
+    .grid {
+      display: grid; gap: 16px;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+    @media(min-width: 640px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media(min-width: 900px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media(min-width: 1200px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .card {
+      background: radial-gradient(600px 200px at 50% -20%, rgba(124,58,237,.18), transparent),
+                  var(--card);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 18px;
+      overflow: clip;
+      transform: translateY(6px) scale(.995);
+      animation: card-in 500ms cubic-bezier(.22,1,.36,1) forwards;
+      opacity: 0;
+    }
+    @keyframes card-in { to { opacity:1; transform: translateY(0) scale(1); } }
+    .preview { position: relative; aspect-ratio: 16/10; background: rgba(255,255,255,.03); }
+    .preview img, .preview .icon {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+      filter: saturate(1.1) contrast(1.02);
+      transition: transform .3s ease;
+    }
+    .card:hover .preview img { transform: scale(1.04); }
+    .badge {
+      position: absolute; right: 10px; top: 10px; font-size: 12px; color: #111827; background: #e5e7eb; padding: 4px 8px; border-radius: 999px; font-weight: 700;
+      letter-spacing: .3px;
+    }
+    .content { padding: 12px 14px; display: grid; gap: 10px; }
+    .name { font-size: 14px; font-weight: 700; word-break: break-word; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .row { display: flex; gap: 8px; }
+    .row .btn { flex: 1; }
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(5,8,16,.82);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+      animation: fade .25s ease;
+    }
+    .lightbox.open { display: flex; }
+    @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+    .lightbox-inner {
+      background: var(--card); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 12px; width: min(100%, 980px);
+      box-shadow: 0 20px 60px -20px var(--ring);
+    }
+    .lb-media { aspect-ratio: 16/9; background: rgba(255,255,255,.03); display: grid; place-items: center; overflow: hidden; border-radius: 12px; }
+    .lb-media img { width: 100%; height: 100%; object-fit: contain; }
+    .lb-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
+    .lb-name { font-weight: 700; font-size: 14px; }
+    .lb-actions { display: flex; gap: 8px; }
+    .close { background: transparent; border: none; color: var(--text); cursor: pointer; font-size: 22px; }
+    /* Skeleton shimmer */
+    .skeleton::before {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.12), rgba(255,255,255,.04));
+      transform: translateX(-100%);
+      animation: shimmer 2s infinite;
+    }
+    @keyframes shimmer { 100% { transform: translateX(100%); } }
+    footer.wrap { padding: 40px 20px; color: var(--muted); font-size: 12px; }
+    .note { margin-top: 6px; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="title-row">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>Twoje pliki do pobrania</h1>
+        <div class="hint">Przeglądaj, podglądaj i pobieraj. Działa offline (PWA).</div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <label class="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 21l-4.3-4.3m1.3-4.7a7 7 0 1 1-14 0 7 7 0 0 1 14 0z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input id="q" placeholder="Szukaj po nazwie lub rozszerzeniu…" />
+      </label>
+      <button class="btn" id="installPWA" hidden>Zainstaluj jako aplikację</button>
+    </div>
+  </div>
+</header>
+<div id="fileProtoWarning" style="display:none;background:#fde68a;color:#111827;padding:10px 16px;font-size:14px;border-bottom:1px solid rgba(0,0,0,.1)">⚠️ Ta strona została otwarta z <b>ZIPa</b> albo z dysku (<code>file://</code>). Najpierw <b>wyodrębnij ZIP</b>, a najlepiej uruchom przez serwer (np. <code>python -m http.server</code>) — inaczej pobieranie i podgląd mogą nie działać.</div>
+
+<main class="wrap">
+  <div id="grid" class="grid"></div>
+  <div id="totals" style="margin-top:18px;font-size:14px;color:#9ca3af">Łączne pobrania: <b id="totalDownloads">–</b></div>
+</main>
+
+<footer class="wrap">
+  <div>Wskazówka: na iPhone (Safari) obrazy najlepiej zapisać przytrzymując palcem → <b>Zachowaj obraz</b>. Inne typy plików trafią do menedżera pobierania/Pliki.</div>
+  <div class="note">Ta strona używa przycisku <code>download</code> dla bezpośredniego pobierania na komputerze.</div>
+</footer>
+
+<div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Podgląd pliku">
+  <div class="lightbox-inner">
+    <div class="lb-media skeleton" id="lbMedia"></div>
+    <div class="lb-footer">
+      <div class="lb-name" id="lbName"></div>
+      <div class="lb-actions">
+        <a id="lbDown" class="btn" download>Pobierz</a>
+        <button class="btn" id="lbClose">Zamknij</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+// --- Detect file:// or running from inside a ZIP ---
+const FROM_FILE = location.protocol === 'file:' || location.href.includes('.zip');
+if (FROM_FILE) {
+  const bar = document.getElementById('fileProtoWarning');
+  if (bar) bar.style.display = 'block';
+}
+
+const FILES = [
+  {
+    "name": "TABLICA EIC JANTAR.odt",
+    "path": "assets/TABLICA EIC JANTAR.odt",
+    "size": "13.42 KB",
+    "mime": "application/vnd.oasis.opendocument.text",
+    "ext": "odt"
+  },
+  {
+    "name": "TABLICA IC HALNY .odt",
+    "path": "assets/TABLICA IC HALNY .odt",
+    "size": "15.22 KB",
+    "mime": "application/vnd.oasis.opendocument.text",
+    "ext": "odt"
+  },
+  {
+    "name": "TABLICA IC HEL BIELSKO BIA¥A EXPRES.odt",
+    "path": "assets/TABLICA IC HEL BIELSKO BIA¥A EXPRES.odt",
+    "size": "18.20 KB",
+    "mime": "application/vnd.oasis.opendocument.text",
+    "ext": "odt"
+  },
+  {
+    "name": "TABLICA IC WOùP.odt",
+    "path": "assets/TABLICA IC WOùP.odt",
+    "size": "13.11 KB",
+    "mime": "application/vnd.oasis.opendocument.text",
+    "ext": "odt"
+  },
+  {
+    "name": "TABLICA ICEC ADRATIC EXPRES.odt",
+    "path": "assets/TABLICA ICEC ADRATIC EXPRES.odt",
+    "size": "37.26 KB",
+    "mime": "application/vnd.oasis.opendocument.text",
+    "ext": "odt"
+  },
+  {
+    "name": "TABLICA TLK Pα¥WYSEP HELSKI.odt",
+    "path": "assets/TABLICA TLK Pα¥WYSEP HELSKI.odt",
+    "size": "20.73 KB",
+    "mime": "application/vnd.oasis.opendocument.text",
+    "ext": "odt"
+  }
+];
+
+function isImage(mime, ext) {
+  return (mime && mime.startsWith('image/')) || ['jpg','jpeg','png','gif','webp','bmp','svg','avif'].includes((ext||'').toLowerCase());
+}
+
+const grid = document.getElementById('grid');
+const q = document.getElementById('q');
+const lb = document.getElementById('lightbox');
+const lbMedia = document.getElementById('lbMedia');
+const lbName = document.getElementById('lbName');
+const lbDown = document.getElementById('lbDown');
+const lbClose = document.getElementById('lbClose');
+
+function cardTemplate(file, idx) {
+  const preview = isImage(file.mime, file.ext)
+    ? `<img loading="lazy" src="${file.path}" alt="${file.name}">`
+    : `<div class="icon" style="display:grid;place-items:center;font-weight:800;font-size:34px;opacity:.85;">${(file.ext||'FILE').toUpperCase()}</div>`;
+  return `
+    <article class="card" style="animation-delay:${idx*40}ms">
+      <div class="preview skeleton" data-path="${file.path}" data-name="${file.name}" data-mime="${file.mime}" data-ext="${file.ext}">
+        ${preview}
+        <span class="badge">${file.ext ? file.ext.toUpperCase() : 'FILE'}</span>
+      </div>
+      <div class="content">
+        <div class="name">${file.name}</div>
+        <div class="meta">${file.size} • ${file.mime}</div>
+        <div class="meta">Pobrań: <b data-count="${file.path}">–</b></div>
+        <div class="row">
+          <button class="btn" data-action="preview" data-path="${file.path}" data-name="${file.name}" data-mime="${file.mime}" data-ext="${file.ext}">Podgląd</button>
+          <a class="btn" href="${file.path}" download="${file.name}">Pobierz</a>
+          <button class="btn" data-action="saveas" data-path="${file.path}" data-name="${file.name}">Zapisz jako…</button>
+        </div>
+      </div>
+    </article>`;
+}
+
+function render(list) {
+  grid.innerHTML = list.map(cardTemplate).join('');
+}
+
+function filterList(term) {
+  const t = (term||'').trim().toLowerCase();
+  if (!t) return FILES;
+  return FILES.filter(f => f.name.toLowerCase().includes(t) || (f.ext||'').toLowerCase().includes(t));
+}
+
+render(FILES);
+
+q.addEventListener('input', () => render(filterList(q.value)));
+
+grid.addEventListener('click', (e) => {
+  const target = e.target.closest('[data-action="preview"], .preview');
+  if (!target) return;
+  const path = target.getAttribute('data-path');
+  const name = target.getAttribute('data-name');
+  const mime = target.getAttribute('data-mime');
+  const ext  = target.getAttribute('data-ext');
+  lbName.textContent = name;
+  lbDown.href = path;
+  lbDown.setAttribute('download', name);
+
+  lbMedia.classList.add('skeleton');
+  lbMedia.innerHTML = isImage(mime, ext)
+    ? `<img src="${path}" alt="${name}" onload="this.parentElement.classList.remove('skeleton')">`
+    : `<div style="padding:24px; text-align:center; color:#cbd5e1;">Podgląd nieobsługiwany.<br/>Użyj przycisku <b>Pobierz</b>.</div>`;
+
+  lb.classList.add('open');
+});
+
+function closeLb() { lb.classList.remove('open'); }
+lbClose.addEventListener('click', closeLb);
+lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLb(); });
+
+// Minimal PWA install prompt
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const btn = document.getElementById('installPWA');
+  btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; }
+  });
+});
+
+
+
+// --- Native "Zapisz jako…" (File System Access API) ---
+async function saveAsNative(url, filename) {
+  // Edge/Chrome/Opera: File System Access API
+  if (!('showSaveFilePicker' in window)) {
+    return false; // not supported -> caller can fallback
+  }
+  try {
+    const suggested = filename || 'plik';
+    const res = await fetch(url, { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const handle = await window.showSaveFilePicker({
+      suggestedName: suggested,
+      types: [{
+        description: 'Plik',
+        accept: { '*/*': ['.' + (suggested.split('.').pop() || '')] }
+      }]
+    });
+    const writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    return true;
+  } catch (e) {
+    console.warn('saveAsNative failed:', e);
+    return false;
+  }
+}
+
+document.addEventListener('click', async (e) => { if (typeof FROM_FILE !== 'undefined' && FROM_FILE) return;
+  const btn = e.target.closest('button[data-action="saveas"]');
+  if (!btn) return;
+  e.preventDefault();
+  const url = btn.getAttribute('data-path');
+  const name = btn.getAttribute('data-name') || 'plik';
+  const ok = await saveAsNative(url, name);
+  if (!ok) {
+    // Fallback: trigger normal download if picker not supported
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+});
+// --- end Native "Zapisz jako…" ---
+
+// --- Download counters (CountAPI) ---
+// Each file uses a namespaced key based on origin + path to avoid collisions across sites.
+const COUNT_NS = (location.host || 'local') + location.pathname.replace(/\W+/g,'_');
+
+async function getCount(key) {
+  try {
+    const r = await fetch(`https://api.countapi.xyz/get/${encodeURIComponent(COUNT_NS)}/${encodeURIComponent(key)}`);
+    if (!r.ok) throw 0;
+    const j = await r.json();
+    return (j && typeof j.value === 'number') ? j.value : 0;
+  } catch { return 0; }
+}
+
+async function bumpCount(key) {
+  try {
+    const r = await fetch(`https://api.countapi.xyz/hit/${encodeURIComponent(COUNT_NS)}/${encodeURIComponent(key)}`);
+    if (!r.ok) throw 0;
+    const j = await r.json();
+    return (j && typeof j.value === 'number') ? j.value : 0;
+  } catch { return 0; }
+}
+
+// initialize counters on render
+async function refreshCounters(list) {
+  // Per-file
+  const els = document.querySelectorAll('[data-count]');
+  for (const el of els) {
+    const k = el.getAttribute('data-count');
+    el.textContent = await getCount(k);
+  }
+  // Total
+  const totalEl = document.getElementById('totalDownloads');
+  let sum = 0;
+  for (const f of list) sum += await getCount(f.path);
+  totalEl.textContent = sum;
+}
+
+// Wrap render to refresh counters after grid updates
+const _render = render;
+render = function(list) {
+  _render(list);
+  refreshCounters(list);
+}
+
+// Increment counts on download button click (after forceDownload)
+document.addEventListener('click', async (e) => { if (typeof FROM_FILE !== 'undefined' && FROM_FILE) return;
+  const a = e.target.closest('a.btn[href][download]');
+  if (!a) return;
+  const key = a.getAttribute('href');
+  // Note: forceDownload handler already preventsDefault and runs first.
+  // We piggyback here *after* it runs by a microtask queue.
+  setTimeout(async () => {
+    const val = await bumpCount(key);
+    const slot = document.querySelector(`[data-count="${CSS.escape(key)}"]`);
+    if (slot) slot.textContent = val;
+    // Update total
+    const list = (typeof FILES !== 'undefined') ? FILES : [];
+    let sum = 0;
+    for (const f of list) sum += await getCount(f.path);
+    const totalEl = document.getElementById('totalDownloads');
+    if (totalEl) totalEl.textContent = sum;
+  }, 0);
+});
+// --- end counters ---
+
+// Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+}
+
+// Force-download helper (works better on iOS/Android)
+async function forceDownload(url, filename) {
+  try {
+    const res = await fetch(url, { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    const objectUrl = URL.createObjectURL(blob);
+    a.href = objectUrl;
+    a.download = filename || 'download';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    return true;
+  } catch (e) {
+    console.warn('forceDownload failed:', e);
+    return false;
+  }
+}
+
+// Intercept download buttons
+document.addEventListener('click', async (e) => { if (typeof FROM_FILE !== 'undefined' && FROM_FILE) return;
+  const a = e.target.closest('a.btn[href][download]');
+  if (!a) return;
+  const url = a.getAttribute('href');
+  const name = a.getAttribute('download') || '';
+  // Try force method first; if it fails, fall back to normal
+  e.preventDefault();
+  const ok = await forceDownload(url, name);
+  if (!ok) {
+    window.location.href = url;
+  }
+});
+
+</script>
+</body>
+</html>
